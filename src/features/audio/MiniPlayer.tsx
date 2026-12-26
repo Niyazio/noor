@@ -11,6 +11,7 @@ import { useAudio } from './player';
 import { RECITERS, findReciter } from './reciters';
 
 const REPEATS = [1, 2, 3, 5, 0];
+const SLEEP_MINUTES = [15, 30, 45, 60];
 const SPEEDS = [0.75, 1, 1.25, 1.5];
 
 /**
@@ -23,6 +24,15 @@ export function MiniPlayer({ rt, startAt }: { rt: ReadingTheme; startAt: { surah
   const { status, queue, error, playFrom, toggle, next, prev, stop, setRate } = useAudio();
   const audio = useSettings((s) => s.audio);
   const update = useSettings((s) => s.update);
+  const sleepAt = useAudio((s) => s.sleepAt);
+  const setSleep = useAudio((s) => s.setSleep);
+  const [sleepChoice, setSleepChoice] = useState<number | null>(null);
+  const sleep = sleepAt ? sleepChoice : null;
+  const cycleSleep = () => {
+    const next = SLEEP_MINUTES[sleep ? SLEEP_MINUTES.indexOf(sleep) + 1 : 0] ?? null;
+    setSleepChoice(next);
+    setSleep(next);
+  };
   const [picker, setPicker] = useState(false);
   const reciter = findReciter(audio.reciterId);
   const active = status !== 'idle' && queue;
@@ -83,7 +93,7 @@ export function MiniPlayer({ rt, startAt }: { rt: ReadingTheme; startAt: { surah
           {active ? btn('close', t('audio.stop'), stop) : null}
         </View>
         {active ? (
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 6, paddingRight: 6 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, paddingRight: 6 }}>
             {reciter.kind === 'ayah' ? (
               <Chip
                 rt={rt}
@@ -101,6 +111,7 @@ export function MiniPlayer({ rt, startAt }: { rt: ReadingTheme; startAt: { surah
               onPress={() => update('audio', { continuous: !audio.continuous })}
               a11y={t('audio.continuous')}
             />
+            <Chip rt={rt} icon="moon-outline" label={sleep ? t('audio.sleepMinutes', { n: sleep }) : t('audio.sleep')} onPress={cycleSleep} a11y={t('audio.sleepTimer')} />
           </View>
         ) : null}
         {status === 'error' ? (

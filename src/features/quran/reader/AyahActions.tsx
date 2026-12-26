@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, Share, TextInput, View } from 'react-native';
@@ -101,6 +102,10 @@ export function AyahActions({ target, onClose }: { target: AyahRef | null; onClo
               {action('create-outline', note.data ? t('quran.editNote') : t('quran.addNote'), () => {
                 setDraft(note.data?.body ?? '');
                 setEditing(true);
+              })}
+              {action('school-outline', t('hifz.memoriseAyah'), () => {
+                onClose();
+                router.push(`/memorise/add?surah=${target.surah}&ayah=${target.ayah}`);
               })}
               {action(copied ? 'checkmark' : 'copy-outline', copied ? t('common.copied') : t('quran.copyAyah'), async () => {
                 await Clipboard.setStringAsync(shareText());

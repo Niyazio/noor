@@ -33,6 +33,12 @@ export default function MoreScreen() {
 
       <SectionHeader title={t('more.features')} />
       <Card style={{ paddingVertical: 4 }}>
+        <ListRow icon="school-outline" title={t('hifz.title')} subtitle={t('hifz.subtitle')} onPress={() => router.push('/memorise')} />
+        <Divider />
+        <ListRow icon="flag-outline" title={t('khatm.title')} subtitle={t('khatm.subtitle')} onPress={() => router.push('/khatm')} />
+        <Divider />
+        <ListRow icon="stats-chart-outline" title={t('insights.title')} subtitle={t('insights.subtitle')} onPress={() => router.push('/insights')} />
+        <Divider />
         <ListRow icon="compass-outline" title={t('qibla.title')} onPress={() => router.push('/qibla')} />
         <Divider />
         <ListRow icon="calendar-outline" title={t('calendar.title')} onPress={() => router.push('/calendar')} />
@@ -55,6 +61,8 @@ export default function MoreScreen() {
         <ListRow icon="color-palette-outline" title={t('more.appearance')} onPress={() => router.push('/settings/appearance')} />
         <Divider />
         <ListRow icon="language-outline" title={t('more.language')} value={LANGUAGES.find((l) => l.code === language)?.native} onPress={() => router.push('/settings/language')} />
+        <Divider />
+        <ListRow icon="save-outline" title={t('backup.title')} onPress={() => router.push('/settings/backup')} />
         <Divider />
         <ListRow icon="shield-checkmark-outline" title={t('more.privacy')} onPress={() => router.push('/settings/privacy')} />
       </Card>

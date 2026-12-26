@@ -5,6 +5,7 @@ import type { LanguageCode } from '@/i18n/languages';
 import type { Accent, DarkStyle, ReadingThemeId, ThemeMode } from '@/theme/themes';
 import type { PrayerSettings, PrayerName } from '@/features/prayer/types';
 import { DEFAULT_PRAYER_SETTINGS } from '@/features/prayer/types';
+import type { KhatmPlan } from '@/features/khatm/plan';
 import type { SavedLocation } from '@/features/location/types';
 import { kvStorage } from './kvStorage';
 
@@ -76,6 +77,8 @@ export interface SettingsState {
   /** Manual Hijri correction (days) to follow a local moon-sighting authority. */
   hijriOffsetDays: number;
   analyticsOptIn: boolean;
+  /** Plan to finish the Quran in a number of days, or null when none is active. */
+  khatm: KhatmPlan | null;
 
   set: <K extends keyof SettingsData>(key: K, value: SettingsData[K]) => void;
   update: <K extends 'reading' | 'audio' | 'prayer' | 'notifications' | 'dashboard'>(
@@ -128,6 +131,7 @@ export const DEFAULT_SETTINGS: SettingsData = {
   dashboard: { showDailyAyah: true, showPrayerTracker: true, showReadingGoal: true, showStreaks: false },
   hijriOffsetDays: 0,
   analyticsOptIn: false,
+  khatm: null,
 };
 
 export const useSettings = create<SettingsState>()(

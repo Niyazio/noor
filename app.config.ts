@@ -23,14 +23,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: brand.appName,
   slug: brand.slug,
   scheme: brand.scheme,
-  version: '0.1.0',
+  version: '0.2.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
   ios: {
     supportsTablet: true,
     bundleIdentifier: brand.iosBundleIdentifier,
-    buildNumber: '1',
+    buildNumber: '2',
     infoPlist: {
       // Recitation keeps playing with the screen locked.
       UIBackgroundModes: ['audio'],
@@ -41,7 +41,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: brand.androidPackage,
-    versionCode: 1,
+    versionCode: 2,
     adaptiveIcon: {
       backgroundColor: brand.colors.emerald,
       foregroundImage: './assets/android-icon-foreground.png',
