@@ -3,12 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 
 import {
-  AppText, ArabicText, Card, HeroCard, Icon, ProgressRing, Screen, SectionHeader, Skeleton, type IconName,
+  AppText, ArabicText, Button, Card, HeroCard, Icon, ProgressRing, Screen, SectionHeader, Skeleton, type IconName,
 } from '@/components/ui';
 import { SURAHS } from '@/content/generated/surahs';
-import { useAyah, useLastRead, usePrayerLog, useReadToday, useSetPrayerStatus } from '@/data/queries';
+import { useAyah, useKhatmPlan, useLastRead, usePassages, usePrayerLog, useReadToday, useSetPrayerStatus } from '@/data/queries';
 import { formatHijri, toHijri } from '@/features/hijri/hijri';
 import { dailyAyahId } from '@/features/quran/repository';
+import { calculateRange } from '@/features/prayer/engine';
+import { nextFastingMoment } from '@/features/prayer/ramadan';
 import { OBLIGATORY_PRAYERS } from '@/features/prayer/types';
 import { usePrayerTimes } from '@/features/prayer/usePrayerTimes';
 import { PrayerStateNotice } from '@/features/prayer/components';
@@ -104,7 +106,10 @@ export default function HomeScreen() {
         <PrayerStateNotice state={prayer} />
       )}
 
+      {hijri?.month === 9 && prayer.status === 'ok' ? <RamadanCard now={now} day={hijri.day} /> : null}
       <ContinueReading />
+      <KhatmCard todayKey={todayKey} />
+      <MemoriseCard todayKey={todayKey} />
 
       {dashboard.showPrayerTracker && prayer.status === 'ok' ? <PrayerTracker dateKey={prayer.todayKey} /> : null}
       {dashboard.showReadingGoal ? <ReadingGoal dateKey={todayKey} goal={reading.dailyGoalAyahs} /> : null}
@@ -112,6 +117,9 @@ export default function HomeScreen() {
 
       <SectionHeader title={t('home.quickAccess')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <QuickTile icon="school-outline" label={t('hifz.title')} onPress={() => router.push('/memorise')} />
+        <QuickTile icon="flag-outline" label={t('khatm.title')} onPress={() => router.push('/khatm')} />
+        <QuickTile icon="stats-chart-outline" label={t('home.insights')} onPress={() => router.push('/insights')} />
         <QuickTile icon="book-outline" label={t('tabs.quran')} onPress={() => router.push('/quran')} />
         <QuickTile icon="compass-outline" label={t('home.qibla')} onPress={() => router.push('/qibla')} />
         <QuickTile icon="ellipse-outline" label={t('home.tasbeeh')} onPress={() => router.push('/dhikr')} />
@@ -120,6 +128,91 @@ export default function HomeScreen() {
         <QuickTile icon="search-outline" label={t('common.search')} onPress={() => router.push('/quran/search')} />
       </View>
     </Screen>
+  );
+}
+
+/** Shown during Ramadan (by the Hijri date in use): counts down to the end of suhoor or to iftar. */
+function RamadanCard({ now, day }: { now: Date; day: number }) {
+  const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const location = useSettings((s) => s.location)!;
+  const settings = useSettings((s) => s.prayer);
+  const timeFormat = useSettings((s) => s.timeFormat);
+  const [today, tomorrow] = calculateRange(location, settings, now, 2);
+  const next = nextFastingMoment(today, tomorrow, now);
+  return (
+    <Card style={{ backgroundColor: theme.colors.goldSoft, borderColor: theme.colors.gold }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Icon name={next.kind === 'iftar' ? 'moon-outline' : 'sunny-outline'} size={26} color={theme.colors.gold} />
+        <View style={{ flex: 1 }}>
+          <AppText variant="overline" tone="gold">
+            {t('ramadan.day', { n: day })}
+          </AppText>
+          <AppText variant="heading">
+            {t(`ramadan.${next.kind}`)} · {formatTime(next.time, location.timezone, timeFormat, i18n.language)}
+          </AppText>
+        </View>
+        <AppText variant="heading" style={{ fontVariant: ['tabular-nums'] }}>
+          {formatCountdown(next.time.getTime() - now.getTime())}
+        </AppText>
+      </View>
+      <AppText variant="caption" tone="muted" style={{ marginTop: 8 }}>
+        {t('ramadan.note')}
+      </AppText>
+    </Card>
+  );
+}
+
+function KhatmCard({ todayKey }: { todayKey: string }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const s = useKhatmPlan(todayKey).data;
+  if (!s?.next || !s.portion) return null;
+  const { fromPage, toPage } = s.portion;
+  return (
+    <Card onPress={() => router.push('/khatm')} accessibilityLabel={t('khatm.title')}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <ProgressRing size={56} stroke={7} progress={s.percent / 100} color={theme.colors.gold}>
+          <AppText variant="label">{Math.floor(s.percent)}%</AppText>
+        </ProgressRing>
+        <View style={{ flex: 1 }}>
+          <AppText variant="overline" tone="muted">
+            {t('khatm.title')} · {t('khatm.daysLeft', { count: s.portion.daysLeft })}
+          </AppText>
+          <AppText variant="bodyStrong">
+            {s.doneToday ? t('khatm.doneToday') : fromPage === toPage ? t('khatm.onePage', { from: fromPage }) : t('khatm.pages', { from: fromPage, to: toPage })}
+          </AppText>
+        </View>
+        {s.doneToday ? (
+          <Icon name="checkmark-circle" size={26} color={theme.colors.success} />
+        ) : (
+          <Button title={t('home.read')} onPress={() => router.push(`/quran/${s.next!.surah}?ayah=${s.next!.ayah}`)} style={{ minHeight: 40 }} />
+        )}
+      </View>
+    </Card>
+  );
+}
+
+function MemoriseCard({ todayKey }: { todayKey: string }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const due = (usePassages().data ?? []).filter((p) => p.dueKey <= todayKey);
+  if (!due.length) return null;
+  return (
+    <Card onPress={() => router.push('/memorise')} accessibilityLabel={t('hifz.title')}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: theme.colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="school" size={22} color={theme.colors.primary} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <AppText variant="overline" tone="muted">
+            {t('hifz.title')}
+          </AppText>
+          <AppText variant="bodyStrong">{t('home.toReview', { count: due.length })}</AppText>
+        </View>
+        <Icon name="chevron-forward" size={18} color={theme.colors.textMuted} />
+      </View>
+    </Card>
   );
 }
 

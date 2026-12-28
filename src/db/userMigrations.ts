@@ -70,6 +70,22 @@ export const USER_MIGRATIONS: readonly string[] = [
     searched_at INTEGER NOT NULL
   ) WITHOUT ROWID;
   `,
+  // 2 — memorisation
+  `
+  CREATE TABLE hifz_passages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    surah INTEGER NOT NULL,
+    from_ayah INTEGER NOT NULL,
+    to_ayah INTEGER NOT NULL,
+    level INTEGER NOT NULL DEFAULT 0,
+    due_key TEXT NOT NULL,
+    last_review_key TEXT,
+    reviews INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    UNIQUE (surah, from_ayah, to_ayah)
+  );
+  CREATE INDEX hifz_passages_due ON hifz_passages (due_key);
+  `,
 ];
 
 export async function migrateUserDb(db: SqlDb): Promise<number> {

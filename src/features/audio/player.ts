@@ -15,12 +15,15 @@ interface AudioStore {
   error: string | null;
   position: number;
   duration: number;
+  /** When the sleep timer stops playback (epoch ms), or null when it is off. */
+  sleepAt: number | null;
   playFrom: (surah: number, ayah: number, range?: QueueState['range']) => void;
   toggle: () => void;
   next: () => void;
   prev: () => void;
   stop: () => void;
   setRate: (rate: number) => void;
+  setSleep: (minutes: number | null) => void;
 }
 
 const LOAD_TIMEOUT_MS = 20_000;
@@ -65,13 +68,18 @@ function clearLoadTimer() {
 function onStatus(status: AudioStatus) {
   const st = useAudio.getState();
   if (!st.queue) return;
+  // Checked on playback updates rather than with a timeout: those keep arriving while the screen is locked.
+  if (st.sleepAt && Date.now() >= st.sleepAt) {
+    st.stop();
+    return;
+  }
   if (status.isLoaded && status.duration > 0) {
     loadedOk = true;
     clearLoadTimer();
   }
   if (status.didJustFinish) {
     const step = nextStep(st.queue);
-    if (step.type === 'stop') useAudio.setState({ status: 'idle', queue: null });
+    if (step.type === 'stop') useAudio.setState({ status: 'idle', queue: null, sleepAt: null });
     else void load(step.state);
     return;
   }
@@ -120,6 +128,7 @@ export const useAudio = create<AudioStore>((set, get) => ({
   error: null,
   position: 0,
   duration: 0,
+  sleepAt: null,
   playFrom: (surah, ayah, range) => {
     const a = useSettings.getState().audio;
     const reciter = findReciter(a.reciterId);
@@ -162,12 +171,13 @@ export const useAudio = create<AudioStore>((set, get) => ({
     } catch {
       // ignore
     }
-    set({ status: 'idle', queue: null, error: null });
+    set({ status: 'idle', queue: null, error: null, sleepAt: null });
   },
   setRate: (rate) => {
     useSettings.getState().update('audio', { speed: rate });
     if (player) player.playbackRate = rate;
   },
+  setSleep: (minutes) => set({ sleepAt: minutes ? Date.now() + minutes * 60_000 : null }),
 }));
 
 // Settings changes (repeat count, continuous) apply to the running queue.
@@ -179,7 +189,7 @@ useSettings.subscribe((s, prev) => {
     // Restart the current position with the new reciter.
     const r = findReciter(s.audio.reciterId);
     useAudio.setState({ reciterId: r.id });
-    void load(startAt({ kind: r.kind, repeatAyah: s.audio.repeatAyah, continuous: s.audio.continuous }, queue.surah, r.kind === 'surah' ? 1 : Math.max(1, queue.ayah)));
+    void load(startAt({ kind: r.kind, repeatAyah: s.audio.repeatAyah, continuous: s.audio.continuous, range: r.kind === 'ayah' ? queue.range : undefined }, queue.surah, r.kind === 'surah' ? 1 : Math.max(1, queue.ayah)));
   }
 });
 

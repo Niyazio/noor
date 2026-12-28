@@ -2,12 +2,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
 import { AppText, Button, Card, Screen, ToggleRow } from '@/components/ui';
 import { keys, useCustomDhikr } from '@/data/queries';
 import { getUserDb } from '@/db';
 import { deleteCustomDhikr, saveCustomDhikr, type CustomDhikr } from '@/features/dhikr/repository';
+import { confirmAction } from '@/lib/confirm';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export default function CustomDhikrScreen() {
@@ -77,20 +78,12 @@ function CustomDhikrForm({ existing }: { existing: CustomDhikr | undefined }) {
         <Button
           variant="danger"
           title={t('common.delete')}
-          onPress={() =>
-            Alert.alert(t('dhikr.deleteCustom'), existing.title, [
-              { text: t('common.cancel'), style: 'cancel' },
-              {
-                text: t('common.delete'),
-                style: 'destructive',
-                onPress: async () => {
-                  await deleteCustomDhikr(getUserDb(), existing.id);
-                  await qc.invalidateQueries({ queryKey: keys.customDhikr });
-                  router.back();
-                },
-              },
-            ])
-          }
+          onPress={async () => {
+            if (!(await confirmAction({ title: t('dhikr.deleteCustom'), message: existing.title, confirm: t('common.delete'), cancel: t('common.cancel') }))) return;
+            await deleteCustomDhikr(getUserDb(), existing.id);
+            await qc.invalidateQueries({ queryKey: keys.customDhikr });
+            router.back();
+          }}
         />
       ) : null}
     </Screen>

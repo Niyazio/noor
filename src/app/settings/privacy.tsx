@@ -2,12 +2,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert } from 'react-native';
 
 import { AppText, Card, Divider, ListRow, Screen, ToggleRow } from '@/components/ui';
 import { invalidateReading, keys } from '@/data/queries';
 import { getUserDb } from '@/db';
 import { clearReadingHistory, clearSearchHistory } from '@/features/userdata/repository';
+import { confirmAction } from '@/lib/confirm';
 import { useSettings } from '@/store/settings';
 
 export default function PrivacyScreen() {
@@ -37,22 +37,14 @@ export default function PrivacyScreen() {
           icon="trash-outline"
           destructive
           title={cleared ? t('privacy.cleared') : t('privacy.clearHistory')}
-          onPress={() =>
-            Alert.alert(t('privacy.clearHistory'), t('privacy.clearHistoryConfirm'), [
-              { text: t('common.cancel'), style: 'cancel' },
-              {
-                text: t('common.delete'),
-                style: 'destructive',
-                onPress: async () => {
-                  await clearReadingHistory(getUserDb());
-                  await clearSearchHistory(getUserDb());
-                  invalidateReading(qc);
-                  qc.invalidateQueries({ queryKey: keys.searchHistory });
-                  setCleared(true);
-                },
-              },
-            ])
-          }
+          onPress={async () => {
+            if (!(await confirmAction({ title: t('privacy.clearHistory'), message: t('privacy.clearHistoryConfirm'), confirm: t('common.delete'), cancel: t('common.cancel') }))) return;
+            await clearReadingHistory(getUserDb());
+            await clearSearchHistory(getUserDb());
+            invalidateReading(qc);
+            qc.invalidateQueries({ queryKey: keys.searchHistory });
+            setCleared(true);
+          }}
         />
       </Card>
     </Screen>

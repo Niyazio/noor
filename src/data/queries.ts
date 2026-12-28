@@ -5,6 +5,11 @@ import { getContentDb, getUserDb } from '@/db';
 import * as quran from '@/features/quran/repository';
 import * as user from '@/features/userdata/repository';
 import * as dhikr from '@/features/dhikr/repository';
+import * as hifz from '@/features/hifz/repository';
+import type { Grade } from '@/features/hifz/schedule';
+import { readingInsights } from '@/features/insights/repository';
+import { khatmStatus } from '@/features/khatm/repository';
+import { useSettings } from '@/store/settings';
 import type { ObligatoryPrayer } from '@/features/prayer/types';
 
 export const queryClient = new QueryClient({
@@ -32,6 +37,9 @@ export const keys = {
   customDhikr: ['customDhikr'] as const,
   dhikrTotals: (from: string, to: string) => ['dhikrTotals', from, to] as const,
   searchHistory: ['searchHistory'] as const,
+  passages: ['passages'] as const,
+  khatmPlan: ['khatmPlan'] as const,
+  insights: ['insights'] as const,
 };
 
 export function useSurahAyahs(surah: number, editions: string[]) {
@@ -149,7 +157,7 @@ export function useSearchHistory() {
 
 /** Invalidate everything derived from reading progress. */
 export function invalidateReading(qc: QueryClient) {
-  for (const k of [keys.lastRead, keys.history, keys.khatm, ['readToday']]) qc.invalidateQueries({ queryKey: k });
+  for (const k of [keys.lastRead, keys.history, keys.khatm, keys.khatmPlan, keys.insights, ['readToday']]) qc.invalidateQueries({ queryKey: k });
 }
 
 export function usePageAyahs(page: number) {
@@ -164,4 +172,29 @@ export function useAyahPage(surah: number, ayah: number) {
 export function useBookmarkedIds(): Set<number> {
   const { data } = useBookmarks();
   return useMemo(() => new Set((data ?? []).map((b) => b.ayahId)), [data]);
+}
+
+export function usePassages() {
+  return useQuery({ queryKey: keys.passages, queryFn: () => hifz.listPassages(getUserDb()) });
+}
+
+export function useReviewPassage(todayKey: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, grade }: { id: number; grade: Grade }) => hifz.recordReview(getUserDb(), id, grade, todayKey),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.passages }),
+  });
+}
+
+/** The active khatm plan with today's portion, or null when there is no plan. */
+export function useKhatmPlan(todayKey: string) {
+  const plan = useSettings((s) => s.khatm);
+  return useQuery({
+    queryKey: [...keys.khatmPlan, plan?.startKey, plan?.days, todayKey],
+    queryFn: () => (plan ? khatmStatus(getUserDb(), getContentDb(), plan, todayKey) : null),
+  });
+}
+
+export function useInsights() {
+  return useQuery({ queryKey: keys.insights, queryFn: () => readingInsights(getUserDb(), getContentDb()) });
 }
